@@ -1,148 +1,112 @@
 package com.filey.main;
 
-import com.filey.datos.Editorial;
-import com.filey.datos.EstadoStand;
-import com.filey.datos.Stand;
+import com.filey.controlador.FileyController;
+import com.filey.datos.*;
+import com.filey.excepciones.PersistenciaException;
 import com.filey.logica.GestorOperacionesImpl;
 import com.filey.logica.IGestorOperaciones;
-import com.filey.notificaciones.IObservadorAlerta;
 import com.filey.notificaciones.MotorNotificaciones;
 import com.filey.notificaciones.ObservadorConsola;
+import com.filey.persistencia.*;
+import com.filey.vista.FileyView;
 
+import javax.swing.SwingUtilities;
+import javax.swing.UIManager;
+import java.sql.Connection;
+import java.sql.SQLException;
 import java.time.LocalDateTime;
-import java.util.ArrayList;
-import java.util.List;
-import java.util.Scanner;
 
 public class Main {
     public static void main(String[] args) {
-        MotorNotificaciones motor = new MotorNotificaciones();
-        IObservadorAlerta consola = new ObservadorConsola();
-        motor.suscribir(consola); 
-
-        IGestorOperaciones gestor = new GestorOperacionesImpl();
-        List<Stand> standsEnSistema = inicializarStandsPrueba();
-        Scanner scanner = new Scanner(System.in);
-        boolean salir = false;
-
-        System.out.println("===========================================");
-        System.out.println("  SISTEMA ADMINISTRATIVO FILEY INICIADO");
-        System.out.println("===========================================");
-
-        while (!salir) {
-            System.out.println("\n--- MENÚ PRINCIPAL ---");
-            System.out.println("1. Ver estado de los Stands");
-            System.out.println("2. Reservar un Stand");
-            System.out.println("3. Registrar Pago a un Stand");
-            System.out.println("4. Notificaciones");
-            System.out.println("5. Salir");
-            System.out.print("Seleccione una opción: ");
-            
-            String opcion = scanner.nextLine();
-
-            switch (opcion) {
-                case "1":
-                    mostrarStands(standsEnSistema, gestor);
-                    break;
-                case "2":
-                    reservarStandMenu(scanner, standsEnSistema);
-                    break;
-                case "3":
-                    registrarPagoMenu(scanner, standsEnSistema, gestor);
-                    break;
-                case "4":
-                    System.out.println("\n--- EJECUTANDO MOTOR DE NOTIFICACIONES ---");
-                    motor.procesarAlertas(standsEnSistema);
-                    System.out.println("------------------------------------------");
-                    break;
-                case "5":
-                    salir = true;
-                    System.out.println("Saliendo del sistema...");
-                    break;
-                default:
-                    System.out.println("Opción no válida. Intente de nuevo.");
-            }
-        }
-        scanner.close();
-    }
-
-
-    private static List<Stand> inicializarStandsPrueba() {
-        List<Stand> lista = new ArrayList<>();
-        lista.add(new Stand("A1", 10.0, 1000.0, EstadoStand.DISPONIBLE));
-        lista.add(new Stand("B2", 15.0, 1200.0, EstadoStand.DISPONIBLE));
-        lista.add(new Stand("C3", 20.0, 1000.0, EstadoStand.BLOQUEADO));
-        return lista;
-    }
-
-    private static void mostrarStands(List<Stand> stands, IGestorOperaciones gestor) {
-        System.out.println("\n--- LISTADO DE STANDS ---");
-        for (Stand s : stands) {
-            System.out.printf("Stand: %s | Estado: %-10s | Costo Total: $%.2f | Pagado: $%.2f", 
-                    s.getId(), s.getEstado(), gestor.calcularCostoTotal(s), s.getMontoPagado());
-            if (s.getEditorialAsignada() != null) {
-                System.out.print(" | Editorial: " + s.getEditorialAsignada().getNombre());
-            }
-            System.out.println();
-        }
-    }
-
-    private static void reservarStandMenu(Scanner scanner, List<Stand> stands) {
-        System.out.print("Ingrese el ID del stand a reservar (Ej. A1): ");
-        String idStand = scanner.nextLine();
-        
-        Stand standEncontrado = buscarStand(idStand, stands);
-        if (standEncontrado == null) {
-            System.out.println("Stand no encontrado.");
-            return;
-        }
-
-        if (standEncontrado.getEstado() != EstadoStand.DISPONIBLE) {
-            System.out.println("El stand no está disponible (Actualmente: " + standEncontrado.getEstado() + ").");
-            return;
-        }
-
-        System.out.print("Nombre de la editorial: ");
-        String nombre = scanner.nextLine();
-        System.out.print("Email de contacto: ");
-        String email = scanner.nextLine();
-
-        Editorial nuevaEditorial = new Editorial("E-" + System.currentTimeMillis(), nombre, email);
-        standEncontrado.setEditorialAsignada(nuevaEditorial);
-        standEncontrado.setEstado(EstadoStand.RESERVADO);
-        
-        standEncontrado.setLimiteReserva(LocalDateTime.now().plusHours(12));
-        standEncontrado.setLimiteProntoPago(LocalDateTime.now().plusDays(1));
-
-        System.out.println("¡Stand reservado exitosamente!");
-    }
-
-    private static void registrarPagoMenu(Scanner scanner, List<Stand> stands, IGestorOperaciones gestor) {
-        System.out.print("Ingrese el ID del stand a pagar: ");
-        String idStand = scanner.nextLine();
-        
-        Stand standEncontrado = buscarStand(idStand, stands);
-        if (standEncontrado == null) {
-            System.out.println("Stand no encontrado.");
-            return;
-        }
-
-        System.out.print("Monto a pagar: $");
+        System.out.println("============================================================");
+        System.out.println("  1. VERIFICACIÓN DE CONEXIÓN JDBC (filey_db)");
+        System.out.println("============================================================");
         try {
-            double monto = Double.parseDouble(scanner.nextLine());
-            gestor.registrarPago(standEncontrado, monto);
-            System.out.println("Pago registrado. Estado actual del stand: " + standEncontrado.getEstado());
-        } catch (NumberFormatException e) {
-            System.out.println("Monto inválido. Ingrese solo números.");
+            Connection conn = ConexionDB.getConexion();
+            System.out.println("[OK] Conexión establecida con: " + conn.getMetaData().getURL());
+        } catch (SQLException e) {
+            System.err.println("[ERROR CRÍTICO] Fallo de conexión JDBC: " + e.getMessage());
+            return;
         }
+
+        IStandDAO standDAO = new StandDAOImpl();
+        IEditorialDAO editorialDAO = new EditorialDAOImpl();
+        IReservacionDAO reservacionDAO = new ReservacionDAOImpl();
+
+        demostrarOperacionesCRUD(standDAO, editorialDAO, reservacionDAO);
+
+        try {
+            UIManager.setLookAndFeel(UIManager.getSystemLookAndFeelClassName());
+        } catch (Exception ignored) {}
+
+        SwingUtilities.invokeLater(() -> {
+            IGestorOperaciones gestor = new GestorOperacionesImpl(standDAO, editorialDAO, reservacionDAO);
+            MotorNotificaciones motor = new MotorNotificaciones();
+            motor.suscribir(new ObservadorConsola());
+
+            FileyView view = new FileyView();
+            new FileyController(view, gestor, standDAO, editorialDAO, reservacionDAO, motor);
+            view.setVisible(true);
+        });
     }
 
-    private static Stand buscarStand(String id, List<Stand> stands) {
-        for (Stand s : stands) {
-            if (s.getId().equalsIgnoreCase(id)) {
-                return s;
+    private static void demostrarOperacionesCRUD(IStandDAO standDAO, IEditorialDAO editorialDAO, IReservacionDAO reservacionDAO) {
+        try {
+            System.out.println("\n============================================================");
+            System.out.println("  2. DEMOSTRACIÓN DE OPERACIONES CRUD POR ENTIDAD");
+            System.out.println("============================================================");
+
+            // --- CRUD ENTIDAD 1: STAND ---
+            System.out.println("\n[ENTIDAD: STAND]");
+            Stand standDemo = new Stand("Z9", 8.0, 950.0, EstadoStand.DISPONIBLE);
+            standDAO.insertar(standDemo);
+            System.out.println("  -> CREATE: Stand Z9 insertado.");
+            standDAO.actualizarEstado("Z9", EstadoStand.BLOQUEADO);
+            System.out.println("  -> UPDATE: Estado de Z9 actualizado a BLOQUEADO.");
+            System.out.println("  -> READ (Lista actual de Stands):");
+            for (Stand s : standDAO.listarTodos()) {
+                System.out.printf("     * %s | %.1f m² | $%.2f/m² | %s%n",
+                        s.getId(), s.getMetrosCuadrados(), s.getValorMetroCuadrado(), s.getEstado());
             }
+
+            // --- CRUD ENTIDAD 2: EDITORIAL ---
+            System.out.println("\n[ENTIDAD: EDITORIAL]");
+            Editorial edDemo = new Editorial("ED-TEST", "Editorial Demo", "demo@filey.mx");
+            editorialDAO.insertar(edDemo);
+            System.out.println("  -> CREATE: Editorial ED-TEST insertada.");
+            edDemo = new Editorial("ED-TEST", "Editorial Demo Actualizada", "contacto@filey.mx");
+            editorialDAO.actualizar(edDemo);
+            System.out.println("  -> UPDATE: Editorial ED-TEST actualizada.");
+            System.out.println("  -> READ (Lista actual de Editoriales):");
+            for (Editorial e : editorialDAO.listarTodas()) {
+                System.out.printf("     * %s | %s | %s%n", e.getId(), e.getNombre(), e.getEmailContacto());
+            }
+
+            // --- CRUD ENTIDAD 3: RESERVACIÓN ---
+            System.out.println("\n[ENTIDAD: RESERVACIÓN]");
+            standDAO.actualizarEstado("Z9", EstadoStand.DISPONIBLE);
+            Reservacion resDemo = new Reservacion(0, standDemo, edDemo, 0.0,
+                    LocalDateTime.now().plusHours(12), LocalDateTime.now().plusDays(1), LocalDateTime.now().plusDays(5), true);
+            reservacionDAO.registrarReservacion(resDemo);
+            System.out.println("  -> CREATE: Reservación #" + resDemo.getIdReservacion() + " creada para Stand Z9.");
+            reservacionDAO.actualizarPago(resDemo.getIdReservacion(), 1500.0);
+            System.out.println("  -> UPDATE: Abono de $1,500.00 registrado.");
+            System.out.println("  -> READ (Lista actual de Reservaciones Activas):");
+            for (Reservacion r : reservacionDAO.listarActivas()) {
+                System.out.printf("     * Reserva #%d | Stand: %s | Editorial: %s | Pagado: $%.2f%n",
+                        r.getIdReservacion(), r.getStand().getId(), r.getEditorial().getNombre(), r.getMontoPagado());
+            }
+
+            // --- DELETE (Limpieza de registros de prueba) ---
+            reservacionDAO.cancelarReservacion(resDemo.getIdReservacion(), "Z9");
+            editorialDAO.eliminar("ED-TEST");
+            standDAO.eliminar("Z9");
+            System.out.println("\n  -> DELETE: Registros temporales (Reserva, ED-TEST, Stand Z9) eliminados limpiamente.");
+            System.out.println("============================================================\n");
+
+        } catch (PersistenciaException ex) {
+            System.err.printf("[EXCEPCIÓN CAPTURADA] Entidad: %s | Operación: %s | Detalle: %s%n",
+                    ex.getEntidadAfectada(), ex.getOperacionCRUD(), ex.getMessage());
         }
-        return null;
     }
 }
