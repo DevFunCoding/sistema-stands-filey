@@ -120,7 +120,33 @@ public class Main {
                 System.out.printf("     * Pago #%d | Stand: %s | Monto: $%.2f%n",
                         p.getIdPago(), p.getReservacion().getStand().getId(), p.getMonto());
             }
+            
+             System.out.println("\n  -> READ (Reservaciones que YA CUBRIERON la totalidad de su costo):");
+            for (Reservacion r : reservacionDAO.listarActivas()) {
+                double costoTotal = r.getStand().getMetrosCuadrados() * r.getStand().getValorMetroCuadrado();
+                if (r.getMontoPagado() >= costoTotal) {
+                    System.out.printf("     * Reserva #%d | Stand: %s | Editorial: %s | Total Pagado: $%.2f%n",
+                            r.getIdReservacion(), r.getStand().getId(),
+                            r.getEditorial().getNombre(), r.getMontoPagado());
+                }
+            }
 
+            System.out.println("\n  -> READ (Reservaciones con PAGO PENDIENTE por cubrir):");
+            for (Reservacion r : reservacionDAO.listarActivas()) {
+                double costoTotal = r.getStand().getMetrosCuadrados() * r.getStand().getValorMetroCuadrado();
+                double pendiente = costoTotal - r.getMontoPagado();
+                if (pendiente > 0) {
+                    System.out.printf("     * Reserva #%d | Stand: %s | Editorial: %s | Costo Total: $%.2f | Pagado: $%.2f | Pendiente: $%.2f%n",
+                            r.getIdReservacion(), r.getStand().getId(), r.getEditorial().getNombre(),
+                            costoTotal, r.getMontoPagado(), pendiente);
+                }
+            }
+
+             System.out.println("  -> READ (Lista actual de Stands):");
+            for (Stand s : standDAO.listarTodos()) {
+                System.out.printf("     * %s | %.1f m² | $%.2f/m² | %s%n",
+                        s.getId(), s.getMetrosCuadrados(), s.getValorMetroCuadrado(), s.getEstado());
+            }
             // --- DELETE (Limpieza ordenada respetando llaves foráneas) ---
             pagoDAO.eliminar(pago1.getIdPago());
             pagoDAO.eliminar(pago2.getIdPago());

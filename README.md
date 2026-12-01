@@ -1,4 +1,48 @@
 # Sistema Administrativo FILEY
+
+
+## CHANGE LOG PD7
+
+
+Se añadieron dos nuevos bloques de consulta dentro del método `demostrarOperacionesCRUD()` en la clase principal (`Main`), el cual ejecuta una simulación interna del sistema para verificar el estado financiero de las reservaciones activas:
+
+1. **Reservaciones liquidadas:** Recorre la lista de reservaciones activas, calcula el costo total multiplicando los metros cuadrados del stand por su valor unitario y compara si el monto pagado cubre dicho total (`montoPagado >= costoTotal`). Si la condición se cumple, imprime el detalle en consola.
+2. **Reservaciones con saldo pendiente:** Realiza el mismo recorrido y cálculo de costo total, pero obtiene la diferencia restante (`costoTotal - montoPagado`). Si el saldo pendiente es mayor a cero, despliega la información de la reserva junto con el desglose del monto pagado y el adeudo.
+
+### Código implementado
+
+```java
+System.out.println("\n  -> READ (Reservaciones que YA CUBRIERON la totalidad de su costo):");
+for (Reservacion r : reservacionDAO.listarActivas()) {
+    double costoTotal = r.getStand().getMetrosCuadrados() * r.getStand().getValorMetroCuadrado();
+    if (r.getMontoPagado() >= costoTotal) {
+        System.out.printf("     * Reserva #%d | Stand: %s | Editorial: %s | Total Pagado: \$%.2f%n",
+                r.getIdReservacion(), r.getStand().getId(), r.getEditorial().getNombre(),
+                r.getMontoPagado());
+    }
+}
+
+System.out.println("\n  -> READ (Reservaciones con PAGO PENDIENTE por cubrir):");
+for (Reservacion r : reservacionDAO.listarActivas()) {
+    double costoTotal = r.getStand().getMetrosCuadrados() * r.getStand().getValorMetroCuadrado();
+    double pendiente = costoTotal - r.getMontoPagado();
+    if (pendiente > 0) {
+        System.out.printf("     * Reserva #%d | Stand: %s | Editorial: %s | Costo Total: \$%.2f | Pagado: \(\%.2f \vert{} Pendiente:\)%.2f%n",
+                r.getIdReservacion(), r.getStand().getId(), r.getEditorial().getNombre(),
+                costoTotal, r.getMontoPagado(), pendiente);
+    }
+}
+```
+
+
+
+
+
+
+
+
+
+
 ### Gestión de stands, reservaciones y pagos parciales mediante Java, JDBC y MVC
 
 Este proyecto consiste en una aplicación de escritorio desarrollada en Java por **Salomón Jesús Balam Chuc** para administrar los stands, las editoriales, las reservaciones y los pagos parciales (abonos) de la Feria Internacional de la Lectura Yucatán (FILEY).
@@ -11,7 +55,7 @@ El desarrollo está organizado bajo el patrón **MVC (Modelo-Vista-Controlador)*
 
 ## Video de presentación (< 5 minutos)
 
-- **Enlace al video:** `https://files.catbox.moe/hwx0nb.mp4`
+- **Ver demostración del diseño:** [Abrir video de presentación FILEY](https://files.catbox.moe/hwx0nb.mp4)
 ---
 
 ## Diagrama Entidad-Relación (Base de Datos `filey_db`)
